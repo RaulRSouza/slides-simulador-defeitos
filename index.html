@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador de Defeitos — Slides de Aula</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #f0f5ff;
+      --bg2:       #ffffff;
+      --blue:      #2563eb;
+      --blue-dark: #1e40af;
+      --blue-mid:  #3b82f6;
+      --blue-light:#dbeafe;
+      --blue-pale: #eff6ff;
+      --text:      #1e293b;
+      --muted:     #64748b;
+      --border:    #bfdbfe;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: 'Manrope', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── Top progress bar ── */
+    #topbar { position: fixed; top: 0; left: 0; right: 0; height: 4px; background: var(--border); z-index: 100; }
+    #progress-fill { height: 100%; background: linear-gradient(90deg, var(--blue-mid), var(--blue)); transition: width 0.4s ease; }
+
+    /* ── Slide counter ── */
+    #slide-counter {
+      position: fixed; top: 12px; right: 20px;
+      font-size: clamp(0.6rem, 1.1vw, 0.72rem);
+      font-weight: 600; color: var(--muted); z-index: 100; letter-spacing: 1px;
+    }
+
+    /* ── Slides base ── */
+    .slide {
+      position: absolute; inset: 0;
+      display: none; flex-direction: column;
+      padding: clamp(24px,3.5vh,44px) clamp(28px,4.5vw,64px) clamp(52px,8vh,72px);
+    }
+    .slide.active { display: flex; }
+
+    /* ═══════════════ TITLE SLIDE ═══════════════ */
+    .slide-title {
+      align-items: center; justify-content: center; text-align: center;
+      background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 100%);
+    }
+    .t-pre {
+      font-size: clamp(0.6rem, 1.1vw, 0.75rem);
+      font-weight: 700; color: var(--blue-mid);
+      letter-spacing: 4px; text-transform: uppercase;
+      margin-bottom: clamp(10px, 2vh, 18px);
+    }
+    .t-main {
+      font-size: clamp(2rem, 5.5vw, 4rem); font-weight: 800;
+      color: var(--blue-dark); letter-spacing: -1px; line-height: 1.1;
+      margin-bottom: clamp(6px, 1.2vh, 12px);
+    }
+    .t-sub {
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      color: var(--muted); font-weight: 400;
+      margin-bottom: clamp(22px, 4vh, 44px);
+    }
+    .t-divider {
+      width: clamp(60px, 10vw, 100px); height: 3px;
+      background: var(--blue); border-radius: 2px;
+      margin: 0 auto clamp(22px,4vh,44px);
+    }
+    .t-info {
+      display: flex; gap: clamp(14px, 3vw, 36px);
+      flex-wrap: wrap; justify-content: center;
+      margin-bottom: clamp(22px, 4vh, 44px);
+    }
+    .t-chip {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 8px; padding: clamp(8px,1.5vh,14px) clamp(14px,2vw,22px);
+      font-size: clamp(0.78rem, 1.35vw, 0.96rem);
+      color: var(--text); font-weight: 600;
+      box-shadow: 0 1px 4px rgba(37,99,235,0.08);
+    }
+    .t-chip span { color: var(--blue); }
+    .t-start { font-size: clamp(0.78rem, 1.3vw, 0.92rem); color: var(--muted); font-weight: 600; letter-spacing: 1px; }
+    .blink { animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ═══════════════ DEFECT SLIDES ═══════════════ */
+    .slide-header {
+      display: flex; align-items: center; gap: clamp(8px,1.2vw,14px);
+      margin-bottom: clamp(8px, 1.5vh, 14px);
+      padding-bottom: clamp(6px, 1.2vh, 12px);
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+    .def-num {
+      font-size: clamp(1.4rem, 3.2vw, 2.2rem); font-weight: 800;
+      color: var(--blue-dark); letter-spacing: -1px;
+    }
+    .def-badge {
+      font-size: clamp(0.62rem, 1vw, 0.75rem);
+      background: var(--blue); color: #fff;
+      padding: 3px 10px; border-radius: 20px;
+      font-weight: 700; letter-spacing: 1px;
+    }
+    .def-badge.sw { background: #0ea5e9; }
+    .def-progress {
+      margin-left: auto;
+      font-size: clamp(0.65rem, 1.05vw, 0.78rem);
+      color: var(--muted); font-weight: 600;
+    }
+
+    /* ── Two-column body: visual | info ── */
+    .slide-body {
+      flex: 1; display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: clamp(10px, 1.8vw, 18px);
+      min-height: 0; overflow: hidden;
+    }
+    .vis-col {
+      display: flex; flex-direction: column;
+      gap: clamp(5px, 0.9vh, 8px); min-height: 0;
+    }
+    .info-col {
+      display: flex; flex-direction: column;
+      gap: clamp(7px, 1.2vh, 12px); min-height: 0; overflow: hidden;
+    }
+
+    /* ── Visual screen ── */
+    .vis-screen {
+      flex: 1; min-height: 0;
+      position: relative; overflow: hidden;
+      border-radius: 8px;
+      border: 3px solid #1e293b;
+      box-shadow: 0 0 0 1px #0f172a, 0 4px 18px rgba(0,0,0,0.45);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-family: 'Courier New', monospace;
+      background: #050508;
+    }
+    /* screen glare */
+    .vis-screen::after {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 35%;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), transparent);
+      pointer-events: none; z-index: 20;
+    }
+    .vis-caption {
+      font-size: clamp(0.68rem, 1.15vw, 0.84rem);
+      color: var(--blue); font-weight: 700;
+      text-align: center; padding: 4px 8px;
+      background: var(--blue-pale); border: 1px solid var(--border);
+      border-radius: 4px; flex-shrink: 0; letter-spacing: 0.5px;
+    }
+
+    /* ── Info blocks ── */
+    .info-block {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: clamp(8px,1.4vh,14px) clamp(10px,1.5vw,16px);
+      background: var(--bg2); overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 1px 6px rgba(37,99,235,0.06);
+      flex-shrink: 0;
+    }
+    .info-block.grow { flex: 1; min-height: 0; }
+    .block-label {
+      font-size: clamp(0.62rem, 1vw, 0.75rem);
+      color: var(--blue); font-weight: 700; letter-spacing: 2px;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px; margin-bottom: clamp(5px,1vh,10px);
+      flex-shrink: 0;
+    }
+    .block-text {
+      font-size: clamp(0.82rem, 1.45vw, 1.05rem);
+      line-height: 1.65; color: var(--text); overflow: hidden;
+    }
+    .block-text li { list-style: none; padding-left: 1.1em; margin-bottom: 2px; }
+    .block-text li::before { content: '▸ '; color: var(--blue-mid); }
+
+    /* ── Footer ── */
+    .slide-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: clamp(6px,1.2vh,12px);
+      padding-top: clamp(5px,1vh,10px);
+      border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+    .footer-hint {
+      font-size: clamp(0.62rem, 1vw, 0.75rem);
+      color: var(--muted); font-weight: 500;
+    }
+    .btn-reveal {
+      background: var(--blue); border: none;
+      color: #fff; font-family: inherit; font-weight: 700;
+      font-size: clamp(0.7rem, 1.2vw, 0.9rem);
+      padding: clamp(6px,1.1vh,10px) clamp(14px,2vw,24px);
+      border-radius: 6px; cursor: pointer; letter-spacing: 1px;
+      transition: all 0.2s; box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+    }
+    .btn-reveal:hover {
+      background: var(--blue-dark);
+      box-shadow: 0 4px 14px rgba(37,99,235,0.35); transform: translateY(-1px);
+    }
+
+    /* ═══════════════ SOLUTION OVERLAY ═══════════════ */
+    #solution-overlay {
+      position: fixed; inset: 0; z-index: 150;
+      background: #0d1526;
+      display: flex; flex-direction: column;
+      padding: clamp(24px,4vh,50px) clamp(36px,6vw,90px) clamp(16px,3vh,32px);
+      animation: fadeUp 0.25s ease;
+    }
+    #solution-overlay.hidden { display: none; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .sol-pre {
+      font-size: clamp(0.68rem, 1.15vw, 0.84rem);
+      color: var(--blue-mid); font-weight: 700; letter-spacing: 3px;
+      text-transform: uppercase; margin-bottom: clamp(4px,0.8vh,8px);
+    }
+    .sol-title {
+      font-size: clamp(1.3rem, 3vw, 2.2rem); font-weight: 800;
+      color: #fff; letter-spacing: -0.5px; margin-bottom: clamp(12px,2.2vh,24px);
+    }
+    .sol-grid {
+      flex: 1; display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(12px,2vw,24px); min-height: 0; overflow: hidden;
+    }
+    .sol-block {
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+      padding: clamp(10px,1.8vh,18px) clamp(12px,1.8vw,20px);
+      background: rgba(255,255,255,0.05); overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .sol-block-label {
+      font-size: clamp(0.62rem, 1vw, 0.75rem);
+      font-weight: 700; letter-spacing: 2px; color: var(--blue-mid);
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 5px; margin-bottom: clamp(7px,1.3vh,13px); flex-shrink: 0;
+    }
+    .sol-whatis {
+      font-size: clamp(0.84rem, 1.48vw, 1.05rem);
+      color: rgba(255,255,255,0.9); line-height: 1.7; margin-bottom: clamp(8px,1.4vh,14px);
+    }
+    .sol-procedure-label {
+      font-size: clamp(0.6rem, 0.98vw, 0.74rem);
+      color: var(--blue-mid); font-weight: 700; letter-spacing: 2px;
+      text-transform: uppercase; margin-bottom: 5px; flex-shrink: 0;
+    }
+    .sol-procedure {
+      font-size: clamp(0.82rem, 1.45vw, 1.04rem);
+      color: rgba(255,255,255,0.75); line-height: 1.6;
+    }
+    .sol-feedback {
+      font-size: clamp(0.82rem, 1.45vw, 1.04rem);
+      color: rgba(255,255,255,0.85); line-height: 1.75; overflow: hidden;
+    }
+    .sol-footer {
+      margin-top: clamp(10px,1.8vh,18px); display: flex; justify-content: flex-end;
+    }
+    .btn-close {
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+      color: rgba(255,255,255,0.7); font-family: inherit; font-weight: 600;
+      font-size: clamp(0.7rem, 1.2vw, 0.9rem);
+      padding: clamp(6px,1.1vh,10px) clamp(14px,2vw,22px);
+      border-radius: 6px; cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+    }
+    .btn-close:hover { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.35); }
+
+    /* ── Nav buttons ── */
+    #nav-buttons {
+      position: fixed; bottom: clamp(10px,2vh,20px); left: 0; right: 0;
+      display: flex; justify-content: space-between;
+      padding: 0 clamp(28px,4.5vw,64px); z-index: 100; pointer-events: none;
+    }
+    .nav-btn {
+      pointer-events: all;
+      background: var(--bg2); border: 1px solid var(--border);
+      color: var(--muted); font-family: inherit; font-weight: 600;
+      font-size: clamp(0.65rem, 1.08vw, 0.82rem);
+      padding: clamp(4px,0.9vh,8px) clamp(10px,1.6vw,16px);
+      border-radius: 6px; cursor: pointer; letter-spacing: 1px;
+      transition: all 0.15s; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .nav-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+
+    /* ═══════════════════════════════════════════════
+       VISUAL SIMULATIONS CSS
+    ═══════════════════════════════════════════════ */
+
+    /* ── NO POWER ── */
+    .vis-no-power { background: #000; }
+    .np-icon { font-size: clamp(1.4rem, 3vw, 2.4rem); opacity: 0.1; margin-bottom: 6px; }
+    .np-label { color: #1a2040; font-size: clamp(0.45rem, 0.8vw, 0.6rem); letter-spacing: 3px; text-transform: uppercase; }
+
+    /* ── MONITOR BLACK (PC funciona, monitor não) ── */
+    .vis-monitor-black { background: #020408; }
+    .mb-nosignal { color: #1e3040; font-size: clamp(0.55rem, 1vw, 0.72rem); letter-spacing: 2px; text-align: center; line-height: 2; }
+
+    /* ── ARTIFACTS (GPU) ── */
+    .vis-artifacts { background: #060210; position: relative; }
+    .art-bars {
+      position: absolute; inset: 0; display: flex; align-items: stretch; gap: 0;
+    }
+    .art-bar {
+      flex: 1; opacity: 0.7;
+      animation: abar var(--dur) steps(2) infinite alternate;
+    }
+    @keyframes abar {
+      0%   { opacity: 0.8; background: var(--c1); }
+      33%  { opacity: 0.15; }
+      66%  { background: var(--c2); }
+      100% { opacity: 0.9; background: var(--c3); }
+    }
+    .art-overlay {
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent 0, transparent 3px, rgba(0,0,0,0.25) 3px, rgba(0,0,0,0.25) 4px);
+      z-index: 5;
+    }
+    .art-glitch-h {
+      position: absolute; left: 0; right: 0; height: 3px;
+      animation: glitch-h 1.8s steps(1) infinite;
+      z-index: 6;
+    }
+    @keyframes glitch-h {
+      0%, 100% { top: 15%; background: rgba(255,0,128,0.6); opacity: 1; }
+      20%       { top: 45%; background: rgba(0,255,200,0.5); }
+      40%       { top: 70%; background: rgba(255,200,0,0.6); }
+      60%       { opacity: 0; }
+      80%       { top: 30%; background: rgba(100,0,255,0.5); opacity: 0.8; }
+    }
+
+    /* ── BOOT ERROR ── */
+    .vis-boot { background: #000; padding: clamp(10px,2vh,18px); align-items: flex-start; justify-content: flex-start; }
+    .boot-line {
+      color: #c0c0c0; font-size: clamp(0.62rem, 1.06vw, 0.8rem);
+      line-height: 1.8; white-space: pre;
+    }
+    .boot-line.boot-err { color: #fff; background: #000080; padding: 2px 4px; margin: 4px 0; display: inline-block; }
+    .boot-line.boot-ok { color: #00cc00; }
+    .boot-cursor { color: #c0c0c0; animation: blink 0.8s step-end infinite; font-size: clamp(0.62rem, 1.06vw, 0.8rem); }
+
+    /* ── HDD FAILURE POST ── */
+    .vis-post { background: #000; padding: clamp(8px,1.6vh,14px); align-items: flex-start; justify-content: flex-start; }
+    .post-line { color: #aaa; font-size: clamp(0.6rem, 1.02vw, 0.76rem); line-height: 1.7; white-space: pre; }
+    .post-line.post-fail { color: #ff4444; font-weight: bold; }
+    .post-line.post-ok { color: #44ff44; }
+    .post-line.post-warn { color: #ffbb00; }
+
+    /* ── BSOD ── */
+    .vis-bsod { background: #0000aa; padding: clamp(10px,2vh,18px); align-items: flex-start; justify-content: flex-start; }
+    .bsod-line { color: #aaaaaa; font-size: clamp(0.6rem, 1.02vw, 0.76rem); line-height: 1.9; white-space: pre; }
+    .bsod-line.bsod-title { color: #ffffff; font-size: clamp(0.64rem, 1.08vw, 0.82rem); font-weight: bold; margin-bottom: 6px; }
+    .bsod-sad { color: #ffffff; font-size: clamp(1.2rem, 2.5vw, 2rem); display: block; margin-bottom: clamp(4px,0.8vh,8px); }
+    .bsod-pulse { animation: bsod-anim 4s ease infinite; }
+    @keyframes bsod-anim {
+      0%, 100% { background: #0000aa; }
+      50%       { background: #0000cc; }
+    }
+
+    /* ── FILE / DIALOG ERROR ── */
+    .vis-dialog { background: #008080; display: flex; align-items: center; justify-content: center; }
+    .win-dialog {
+      background: #c0c0c0; border: 2px solid #fff;
+      box-shadow: inset -2px -2px #000, inset 2px 2px #dfdfdf, 3px 3px #000;
+      width: 85%; font-family: 'Courier New', monospace;
+      font-size: clamp(0.4rem, 0.72vw, 0.54rem);
+    }
+    .win-title-bar {
+      background: #000080; color: #fff; padding: 2px 4px;
+      font-weight: bold; display: flex; justify-content: space-between;
+    }
+    .win-body { padding: clamp(5px,1vh,10px) clamp(6px,1.2vw,12px); }
+    .win-icon-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 6px; }
+    .win-icon { font-size: clamp(0.9rem, 1.6vw, 1.2rem); flex-shrink: 0; }
+    .win-msg { color: #000; line-height: 1.6; }
+    .win-btns { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+    .win-btn {
+      background: #c0c0c0; border: 2px solid #fff;
+      box-shadow: inset -1px -1px #000, inset 1px 1px #dfdfdf;
+      padding: 1px 10px; cursor: pointer; color: #000; font-family: 'Courier New', monospace;
+      font-size: clamp(0.38rem, 0.68vw, 0.52rem);
+    }
+
+    /* ── OVERHEAT ── */
+    .vis-overheat {
+      background: linear-gradient(180deg, #1a0500 0%, #3d0f00 40%, #5c1900 100%);
+      animation: overheat-pulse 2s ease infinite;
+    }
+    @keyframes overheat-pulse {
+      0%, 100% { background: linear-gradient(180deg, #1a0500 0%, #3d0f00 40%, #5c1900 100%); }
+      50%       { background: linear-gradient(180deg, #200600 0%, #4a1200 40%, #6b2000 100%); }
+    }
+    .overheat-icon { font-size: clamp(1.2rem, 2.4vw, 1.8rem); margin-bottom: 6px; }
+    .overheat-bar-wrap { width: 70%; background: #400; border-radius: 4px; height: 8px; overflow: hidden; margin: 4px 0; }
+    .overheat-bar { height: 100%; background: linear-gradient(90deg, #ff6600, #ff2200); animation: fillbar 2.5s ease infinite; border-radius: 4px; }
+    @keyframes fillbar { 0% { width: 85%; } 50% { width: 100%; } 100% { width: 85%; } }
+    .overheat-text { color: #ff8844; font-size: clamp(0.42rem, 0.76vw, 0.56rem); letter-spacing: 1.5px; margin-top: 4px; }
+    .overheat-temp { color: #ff4422; font-size: clamp(0.7rem, 1.3vw, 1rem); font-weight: bold; margin-top: 2px; }
+
+    /* ── VIRUS / SLOW ── */
+    .vis-virus { background: #0a0a14; overflow: hidden; }
+    .virus-line {
+      position: absolute; left: 5%; right: 5%;
+      height: clamp(5px, 1vh, 8px); border-radius: 2px;
+      background: linear-gradient(90deg, #1a3a6a, #2d5fa0);
+      animation: virus-load var(--dur) ease infinite;
+    }
+    @keyframes virus-load {
+      0%   { width: 0; opacity: 0.9; }
+      40%  { width: 60%; opacity: 1; }
+      60%  { width: 58%; opacity: 0.8; }
+      100% { width: 20%; opacity: 0.4; }
+    }
+    .virus-text {
+      position: absolute; color: #3a6aaa;
+      font-size: clamp(0.38rem, 0.68vw, 0.52rem);
+      letter-spacing: 0.5px; white-space: nowrap;
+    }
+    .virus-skull { position: absolute; font-size: clamp(1rem, 2vw, 1.6rem); color: #cc2244; opacity: 0; animation: skull-flash 5s ease infinite; }
+    @keyframes skull-flash {
+      0%, 100% { opacity: 0; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.1); }
+    }
+
+    /* ── LOW RESOLUTION ── */
+    .vis-lowres { background: #000080; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 4px; }
+    .lowres-desktop { flex: 1; width: 100%; background: #008080; position: relative; overflow: hidden; }
+    .lowres-icon { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .lowres-icon-img { font-size: clamp(0.7rem, 1.4vw, 1.1rem); }
+    .lowres-icon-label {
+      background: #000; color: #fff;
+      font-size: clamp(0.3rem, 0.52vw, 0.4rem);
+      padding: 0 2px; font-family: 'Courier New', monospace;
+    }
+    .lowres-taskbar {
+      width: 100%; height: clamp(8px, 1.4vh, 12px);
+      background: #c0c0c0; border-top: 2px solid #fff;
+      display: flex; align-items: center; padding: 0 3px; gap: 3px; flex-shrink: 0;
+    }
+    .lowres-start {
+      background: #c0c0c0; border: 1px solid #fff;
+      box-shadow: inset -1px -1px #000, inset 1px 1px #dfdfdf;
+      font-size: clamp(0.3rem, 0.52vw, 0.4rem);
+      padding: 0 3px; font-family: 'Courier New', monospace; color: #000; font-weight: bold;
+    }
+    .lowres-badge {
+      position: absolute; bottom: clamp(14px,2.4vh,20px); left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.85); color: #ff4; font-family: 'Courier New', monospace;
+      font-size: clamp(0.38rem, 0.68vw, 0.52rem);
+      padding: 2px 6px; border: 1px solid #ff4; white-space: nowrap;
+    }
+
+    /* ── NO DRIVE ── */
+    .vis-no-drive { background: #008080; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 3px; }
+    .nd-window { flex: 1; width: 100%; background: #fff; border: 2px solid #000; display: flex; flex-direction: column; overflow: hidden; }
+    .nd-titlebar { background: #000080; color: #fff; font-family: 'Courier New', monospace; font-size: clamp(0.35rem, 0.62vw, 0.48rem); padding: 2px 4px; display: flex; justify-content: space-between; }
+    .nd-body { flex: 1; padding: 4px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; }
+    .nd-drive { display: flex; flex-direction: column; align-items: center; gap: 1px; width: clamp(22px,4vw,32px); }
+    .nd-drive-icon { font-size: clamp(0.7rem, 1.3vw, 1rem); }
+    .nd-drive-label { font-family: 'Courier New', monospace; font-size: clamp(0.28rem, 0.48vw, 0.38rem); color: #000; }
+    .nd-notice { background: #fff8dc; border: 1px solid #c8a; font-family: 'Courier New', monospace; font-size: clamp(0.32rem, 0.56vw, 0.42rem); padding: 3px; color: #600; margin: 4px; line-height: 1.5; }
+
+    /* ── BEEP PATTERN ── */
+    .vis-beeps { background: #000; flex-direction: row; gap: clamp(4px,0.8vw,8px); align-items: center; justify-content: center; flex-wrap: wrap; padding: clamp(8px,1.5vh,14px); }
+    .beep-pulse {
+      border-radius: 3px; background: #2563eb;
+      animation: beep-on var(--total) ease infinite;
+      animation-delay: var(--delay);
+    }
+    @keyframes beep-on {
+      0%, 100% { opacity: 0.15; background: #1e3a6e; }
+      var(--on-start), var(--on-end) { opacity: 1; background: #60a5fa; box-shadow: 0 0 8px #3b82f6; }
+    }
+    .beep-long  { width: clamp(18px,3.2vw,28px); height: clamp(10px,1.8vh,16px); }
+    .beep-short { width: clamp(8px,1.4vw,12px);  height: clamp(10px,1.8vh,16px); }
+    .beep-gap   { width: clamp(4px,0.8vw,6px); height: 1px; background: transparent; }
+    .beep-label { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; color: #4a6fa5; font-size: clamp(0.38rem, 0.68vw, 0.52rem); letter-spacing: 1px; }
+
+    /* ── APP CRASH ── */
+    .vis-app-crash { background: #fff; display: flex; align-items: center; justify-content: center; }
+    .crash-dialog {
+      background: #f0f0f0; border: 1px solid #999;
+      box-shadow: 2px 2px 8px rgba(0,0,0,0.3); width: 88%;
+      font-family: 'Segoe UI', sans-serif; font-size: clamp(0.38rem, 0.68vw, 0.52rem);
+    }
+    .crash-titlebar { background: linear-gradient(180deg, #e8e8e8, #d4d4d4); padding: 3px 6px; border-bottom: 1px solid #aaa; display: flex; align-items: center; gap: 4px; }
+    .crash-icon { font-size: clamp(0.5rem, 0.9vw, 0.7rem); }
+    .crash-title { font-weight: bold; color: #000; }
+    .crash-body { padding: clamp(5px,1vh,9px) clamp(6px,1.2vw,10px); }
+    .crash-msg-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 6px; }
+    .crash-warning { font-size: clamp(0.8rem, 1.5vw, 1.2rem); flex-shrink: 0; }
+    .crash-text { color: #000; line-height: 1.6; }
+    .crash-btns { display: flex; justify-content: flex-end; gap: 4px; }
+    .crash-btn {
+      background: linear-gradient(180deg, #f4f4f4, #e0e0e0);
+      border: 1px solid #999; padding: 2px 10px; cursor: pointer; color: #000;
+      font-size: clamp(0.35rem, 0.62vw, 0.48rem); border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="topbar"><div id="progress-fill"></div></div>
+<div id="slide-counter">01 / 21</div>
+
+<!-- ═══ TITLE SLIDE ═══ -->
+<div class="slide slide-title active" id="slide-0">
+  <p class="t-pre">> INICIANDO SISTEMA...</p>
+  <h1 class="t-main">SIMULADOR<br>DE DEFEITOS</h1>
+  <p class="t-sub">Diagnóstico de Hardware e Software</p>
+  <div class="t-divider"></div>
+  <div class="t-info">
+    <div class="t-chip"><span>›</span> Programa Aluno Técnico</div>
+    <div class="t-chip"><span>›</span> Total de defeitos: <strong>20</strong></div>
+    <div class="t-chip"><span>›</span> Clique em <strong>[$ REVELAR SOLUÇÃO]</strong> para ver a resposta</div>
+    <div class="t-chip"><span>›</span> Navegue com <strong>← →</strong> ou botões na tela</div>
+  </div>
+  <div class="t-start">
+    <span class="blink">█</span>&nbsp; PRESSIONE → OU CLIQUE EM [PRÓXIMO] PARA COMEÇAR
+  </div>
+</div>
+
+<!-- ═══ DEFECT SLIDES ═══ -->
+<div id="defect-slides"></div>
+
+<!-- ═══ SOLUTION OVERLAY ═══ -->
+<div id="solution-overlay" class="hidden">
+  <p class="sol-pre">› DIAGNÓSTICO IDENTIFICADO</p>
+  <h2 class="sol-title" id="sol-title"></h2>
+  <div class="sol-grid">
+    <div class="sol-block">
+      <p class="sol-block-label">// O que é este componente?</p>
+      <p class="sol-whatis" id="sol-whatis"></p>
+      <p class="sol-procedure-label" style="margin-top:auto">// Procedimento</p>
+      <p class="sol-procedure" id="sol-procedure"></p>
+    </div>
+    <div class="sol-block">
+      <p class="sol-block-label">// Análise técnica</p>
+      <p class="sol-feedback" id="sol-feedback"></p>
+    </div>
+  </div>
+  <div class="sol-footer">
+    <button class="btn-close" onclick="closeSolution()">[ ESC ] FECHAR</button>
+  </div>
+</div>
+
+<!-- ═══ NAV ═══ -->
+<div id="nav-buttons">
+  <button class="nav-btn" id="btn-prev" onclick="prevSlide()">◄ ANTERIOR</button>
+  <button class="nav-btn" id="btn-next" onclick="nextSlide()">PRÓXIMO ►</button>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────────
+   DEFECTS DATA
+───────────────────────────────────────────────── */
+const DEFECTS = [
+  {
+    num: 1, type: "HARDWARE",
+    visual: "no-power",
+    visual_caption: "O que o usuário vê: tela completamente apagada, nenhum LED acende",
+    symptoms: [
+      "Ao apertar o botão liga/desliga do gabinete nada acontece.",
+      "O computador não liga.",
+      "Nenhum LED do gabinete acende."
+    ],
+    additional: "Energia fornecida na tomada está normal.",
+    monitor: "Nada aparece no monitor, pois o computador não está ligando.",
+    cabinet: "Apesar da fonte estar conectada à energia e à placa-mãe, o LED da placa-mãe está apagado.",
+    solution: "Fonte de Alimentação",
+    what_is: "A fonte de alimentação transforma a energia elétrica da tomada (110V ou 220V) em tensões menores que o computador usa internamente. É como o 'coração elétrico' da máquina — sem ela funcionando, nenhum componente recebe energia.",
+    procedure: "Substituir a fonte de alimentação por outra compatível.",
+    feedback: "A fonte de alimentação estava queimada. Como é ela que fornece energia para todos os componentes internos do computador, quando ela não funciona, nem mesmo um pequeno LED do gabinete pode acender."
+  },
+  {
+    num: 2, type: "HARDWARE",
+    visual: "artifacts",
+    visual_caption: "O que o usuário vê: barras coloridas e imagens distorcidas na tela",
+    symptoms: [
+      "Durante a utilização, as imagens perdem a definição.",
+      "Às vezes aparecem barras verticais na tela e cores estranhas."
+    ],
+    additional: "O defeito acontece com mais frequência ao usar programas que exigem mais recursos de vídeo, como jogos e editores de imagem.",
+    monitor: "Distorções aparecem com mais frequência ao usar programas que exigem muito da placa de vídeo.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Placa de Vídeo",
+    what_is: "A placa de vídeo (GPU) é o componente responsável por processar e gerar as imagens exibidas no monitor. Jogos, vídeos e programas gráficos exigem muito dela. Quando começa a falhar, gera imagens distorcidas ou com cores erradas.",
+    procedure: "Substituir a Placa de Vídeo por outra off-board compatível.",
+    feedback: "A placa de vídeo estava com problemas ocasionando distorções na geração de imagens. Ela não estava totalmente defeituosa — por isso, apesar das distorções, o usuário conseguia ver as telas dos programas."
+  },
+  {
+    num: 3, type: "SOFTWARE",
+    visual: "boot-error",
+    visual_caption: "O que o usuário vê: mensagem de erro no momento em que o PC tenta iniciar",
+    symptoms: [
+      "Ao tentar carregar o sistema operacional, o computador exibe: \"Disco sem sistema ou defeituoso\"."
+    ],
+    additional: "O computador funcionava normalmente quando de repente parou de carregar o SO e começou a apresentar a mensagem de erro.",
+    monitor: "Mensagem de erro: \"Disco sem Sistema ou defeituoso\"",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Reinstalação do Sistema Operacional",
+    what_is: "O Sistema Operacional (SO) — como o Windows — é o software base que faz o computador funcionar. Ele precisa de arquivos essenciais gravados no disco para iniciar. Se esses arquivos forem apagados ou corrompidos (por vírus ou acidente), o computador não sabe 'o que fazer' ao ligar.",
+    procedure: "Reinstalar o Sistema Operacional.",
+    feedback: "Algum arquivo do SO necessário ao carregamento do sistema foi apagado ou danificado por mau uso ou vírus. Ao reinstalar o SO, foram gravados novos arquivos necessários ao boot e o problema foi resolvido."
+  },
+  {
+    num: 4, type: "HARDWARE",
+    visual: "file-error",
+    visual_caption: "O que o usuário vê: mensagem de erro ao tentar abrir arquivos, computador trava",
+    symptoms: [
+      "Ao acessar alguns arquivos no HD, o computador trava por alguns segundos e volta a funcionar.",
+      "Às vezes o Windows avisa que arquivos estão corrompidos e não permite o acesso."
+    ],
+    additional: "Às vezes pode se ouvir estalos altos vindo de dentro do computador.",
+    monitor: "Mensagem de erro: \"O arquivo que você está tentando acessar pode estar corrompido\".",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Disco Rígido",
+    what_is: "O Disco Rígido (HD) é onde todos os arquivos, programas e o sistema operacional ficam armazenados permanentemente — como uma grande estante de livros dentro do computador. Quando desenvolve 'setores defeituosos' (partes danificadas), os dados armazenados neles ficam inacessíveis ou corrompidos.",
+    procedure: "Substituir o Disco Rígido por outro.",
+    feedback: "Um HD com setores defeituosos pode corromper arquivos e ocasionar travamentos curtos, ou até travamentos em que é preciso desligar e ligar novamente. Estalos fortes dentro do computador são um sinal clássico de HD com defeito mecânico."
+  },
+  {
+    num: 5, type: "HARDWARE",
+    visual: "floppy-error",
+    visual_caption: "O que o usuário vê: erro ao tentar ler ou gravar em disquete",
+    symptoms: [
+      "Ao tentar ler ou gravar arquivos em disquetes, o Windows exibe uma mensagem de erro de acesso ao disco."
+    ],
+    additional: "Já foram utilizados vários disquetes diferentes, inclusive novos, mas o mesmo erro ocorre para todos.",
+    monitor: "Mensagem de erro: \"Erro de acesso ao disquete\"",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Drive de Disquete",
+    what_is: "O Drive de Disquete é o leitor de disquetes — um tipo antigo de mídia de armazenamento portátil (similar a um pen-drive de hoje, mas bem mais limitado). Dentro do drive há uma 'cabeça de leitura' que quando suja ou danificada, não consegue ler ou gravar dados.",
+    procedure: "Substituir o Drive de Disquete por outro.",
+    feedback: "Um drive de disquete com defeito ou excesso de sujeira na cabeça de leitura causa problemas de escrita e leitura. Como o erro ocorre com vários disquetes diferentes, o problema está no drive — não no disquete em si."
+  },
+  {
+    num: 6, type: "HARDWARE",
+    visual: "cd-error",
+    visual_caption: "O que o usuário vê: erro ao tentar acessar arquivos do CD",
+    symptoms: [
+      "Ao tentar ler arquivos em CD-ROMs, o Windows exibe mensagem de erro de leitura em alguns arquivos.",
+      "Às vezes ocorre erro de acesso total ao CD-ROM."
+    ],
+    additional: "Já foram utilizados vários CD-ROMs diferentes, inclusive novos, mas o mesmo erro ocorre para todos.",
+    monitor: "Mensagem de erro: \"Erro de acesso ao CD-ROM\"",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Drive de CD-ROM",
+    what_is: "O Drive de CD-ROM lê os dados dos CDs usando um laser. Quando a lente laser fica suja ou desgastada, ela perde a capacidade de focar no disco — resultando em erros de leitura. Assim como o drive de disquete, se o problema é com vários CDs, o defeito é no drive.",
+    procedure: "Substituir o Drive de CD-ROM por outro.",
+    feedback: "Um drive de CD-ROM com defeito ou excesso de sujeira na lente laser causa erros de leitura em CDs. Como o problema ocorre com múltiplos CDs diferentes, fica confirmado que o defeito está no drive, não nos discos."
+  },
+  {
+    num: 7, type: "HARDWARE",
+    visual: "bsod",
+    visual_caption: "O que o usuário vê: tela azul da morte (BSOD) ou reinicialização súbita",
+    symptoms: [
+      "O computador trava ou reinicia sozinho em qualquer momento, durante qualquer programa.",
+      "Às vezes trava mesmo antes do boot."
+    ],
+    additional: "",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Memória RAM",
+    what_is: "A memória RAM é a 'mesa de trabalho' do computador — onde ficam temporariamente os dados dos programas que estão em uso agora. Sem ela, nenhum programa consegue rodar. Um pente de RAM com defeito corrompeu as informações em uso, causando travamentos imprevisíveis.",
+    procedure: "Substituir os pentes de memória RAM por outros compatíveis.",
+    feedback: "O defeito estava em um dos pentes de memória RAM. Um pente defeituoso é causa frequente de travamentos e reinicializações inesperadas — o computador 'perde' dados temporários e trava para se proteger."
+  },
+  {
+    num: 8, type: "HARDWARE",
+    visual: "overheat",
+    visual_caption: "O que o usuário vê: computador trava ou desliga após funcionar por algum tempo",
+    symptoms: [
+      "O computador trava ou reinicia sozinho em qualquer momento, durante qualquer programa.",
+      "Às vezes trava mesmo antes do boot."
+    ],
+    additional: "O travamento ocorre com mais frequência depois que o computador está ligado por algum tempo.",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Aparentemente o cooler do processador não está funcionando.",
+    solution: "Cooler do Processador",
+    what_is: "O Cooler é o sistema de resfriamento do processador — composto por um ventilador e um dissipador de calor. O processador gera muito calor ao trabalhar. Sem resfriamento adequado, ele superaquece e o computador desliga ou trava automaticamente para evitar danos.",
+    procedure: "Substituir o Cooler do Processador.",
+    feedback: "A ventoinha do cooler estava parada e não estava refrigerando o processador. Quando o processador superaquece, podem ocorrer travamentos e outros defeitos graves. O fato de travar mais após o uso prolongado é um indício claro de superaquecimento."
+  },
+  {
+    num: 9, type: "HARDWARE",
+    visual: "post-hdd",
+    visual_caption: "O que o usuário vê: mensagem de falha no HD logo ao ligar o computador (POST)",
+    symptoms: [
+      "Logo ao ligar, o autoteste (POST) exibe a mensagem \"HDD Failure\" (Falha no HD).",
+      "Após a mensagem, o computador para suas atividades — não chega a iniciar o boot."
+    ],
+    additional: "",
+    monitor: "Mensagem de erro: \"HDD Failure\"",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Disco Rígido",
+    what_is: "O POST (Power-On Self Test) é um autoteste que o computador realiza toda vez que é ligado para verificar se o hardware está funcionando. Se detectar que o HD está gravemente danificado (motor, cabeça de leitura ou placa eletrônica), exibe 'HDD Failure' e para tudo.",
+    procedure: "Substituir o Disco Rígido por outro.",
+    feedback: "Um HD com dano grave na superfície do disco, no motor ou na cabeça de leitura, ou com a placa de circuitos queimada, ocasiona essa mensagem no autoteste logo ao ligar. É uma falha severa — o HD está irrecuperável."
+  },
+  {
+    num: 10, type: "HARDWARE",
+    visual: "post-hdd-cable",
+    visual_caption: "O que o usuário vê: mesma mensagem de falha no HD, porém causada por cabo solto",
+    symptoms: [
+      "Logo ao ligar, o autoteste (POST) exibe a mensagem \"HDD Failure\" (Falha no HD).",
+      "Após a mensagem, o computador para suas atividades — não chega a iniciar o boot."
+    ],
+    additional: "",
+    monitor: "Mensagem de erro: \"HDD Failure\"",
+    cabinet: "O cabo de dados que liga o HD à placa-mãe não está conectado perfeitamente.",
+    solution: "Limpeza / Reconexão (Pincel)",
+    what_is: "O cabo de dados (IDE ou SATA) é o 'fio de comunicação' entre o HD e a placa-mãe. Se estiver solto ou com mau contato (oxidação ou poeira nos conectores), a placa-mãe não consegue 'enxergar' o HD — e reporta o mesmo erro que um HD quebrado.",
+    procedure: "Fazer uma limpeza e conectar novamente os cabos de dados e de energia do HD e da placa-mãe.",
+    feedback: "O cabo de dados do HD estava com mau contato. Após limpar e reconectar corretamente, o problema foi resolvido. Isso reforça a importância de verificar conexões físicas antes de supor que o hardware está quebrado."
+  },
+  {
+    num: 11, type: "SOFTWARE",
+    visual: "crash-loop",
+    visual_caption: "O que o usuário vê: computador trava ou reinicia sem motivo após queda de energia",
+    symptoms: [
+      "O computador trava ou reinicia sozinho em qualquer momento, durante qualquer programa, mas sempre depois do boot."
+    ],
+    additional: "O defeito começou a acontecer depois de uma queda repentina de energia enquanto o usuário utilizava o computador.",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Reinstalação do Sistema Operacional",
+    what_is: "O Sistema Operacional usa vários arquivos durante o funcionamento. Uma queda brusca de energia — como falta de luz sem nobreak — pode corromper esses arquivos no meio da escrita no disco, deixando o SO instável ou parcialmente danificado.",
+    procedure: "Reinstalar o Sistema Operacional.",
+    feedback: "Quando houve a queda de energia durante o uso, alguns arquivos do SO foram danificados. Ao reinstalar o SO, os arquivos foram restaurados e o problema foi resolvido. Um nobreak preveniria este tipo de problema."
+  },
+  {
+    num: 12, type: "SOFTWARE",
+    visual: "virus",
+    visual_caption: "O que o usuário vê: computador extremamente lento, arquivos sumindo",
+    symptoms: [
+      "O computador está muito lento para ler/gravar arquivos, executar programas e acessar a Internet.",
+      "Alguns arquivos do usuário sumiram.",
+      "Às vezes trava."
+    ],
+    additional: "O defeito apareceu depois que o usuário abriu um arquivo executável enviado por e-mail por um amigo.",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Verificação de Vírus",
+    what_is: "Um vírus de computador é um programa malicioso que se instala sem permissão do usuário — geralmente ao abrir um arquivo infectado. Ele pode consumir toda a capacidade do processador e do disco, roubar dados, apagar ou ocultar arquivos e permitir acesso remoto ao computador.",
+    procedure: "Verificar e remover vírus de computador com um antivírus.",
+    feedback: "O vírus foi instalado quando o usuário abriu o arquivo executável recebido por e-mail. Nunca abra arquivos .exe enviados por e-mail, mesmo de pessoas conhecidas — a conta do remetente pode ter sido invadida."
+  },
+  {
+    num: 13, type: "HARDWARE",
+    visual: "monitor-black",
+    visual_caption: "O que o usuário vê: tela preta — mas o computador está ligado e funcionando normalmente",
+    symptoms: [
+      "Nenhum sinal de vídeo aparece no monitor."
+    ],
+    additional: "O computador liga normalmente e é possível ouvir o bip de sucesso no autoteste. Parece que o SO está carregando — é possível ouvir o som inicial do Windows.",
+    monitor: "Nada aparece no monitor.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Monitor",
+    what_is: "O monitor é o dispositivo de saída que exibe as imagens geradas pela placa de vídeo. É um componente externo — independente do funcionamento interno do computador. Quando o monitor falha internamente (painel, inversor ou placa de sinal), a tela fica preta mesmo com o computador funcionando normalmente.",
+    procedure: "Substituir o monitor de vídeo por outro.",
+    feedback: "O monitor estava com defeito e não exibia imagens. Como o PC continuava funcionando (ouviam-se os sons do Windows), a conclusão é que o problema era exclusivamente no monitor — um dispositivo substituível sem interferir no computador."
+  },
+  {
+    num: 14, type: "HARDWARE",
+    visual: "bsod",
+    visual_caption: "O que o usuário vê: travamentos e reinicializações constantes sem mensagem de erro",
+    symptoms: [
+      "O computador trava ou reinicia sozinho em qualquer momento, durante qualquer programa.",
+      "Às vezes trava mesmo antes do boot."
+    ],
+    additional: "",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Processador",
+    what_is: "O processador (CPU) é o 'cérebro' do computador — é ele que executa todas as instruções de todos os programas, milhões de vezes por segundo. Um processador defeituoso pode gerar cálculos errados ou travar completamente, causando instabilidade generalizada no sistema.",
+    procedure: "Substituir o Processador por outro compatível.",
+    feedback: "Um processador defeituoso é causa frequente de travamentos e reinicializações inesperadas. Por ser o componente central do computador, qualquer falha nele afeta tudo — qualquer programa, a qualquer momento."
+  },
+  {
+    num: 15, type: "SOFTWARE",
+    visual: "lowres",
+    visual_caption: "O que o usuário vê: tela pixelada com resolução muito baixa (640×480) e poucas cores",
+    symptoms: [
+      "As imagens aparecem com definição muito pobre e poucas cores.",
+      "Não é possível configurar resolução maior que 640×480 com 16 cores (4 bits)."
+    ],
+    additional: "Ao entrar nas configurações de resolução do Windows, apenas aparece a opção 640×480 com 16 cores.",
+    monitor: "Nenhuma mensagem de erro. Apenas a tela está com definição muito pobre.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Reinstalação de Drivers da Placa de Vídeo",
+    what_is: "O driver de vídeo é um software que 'traduz' as instruções do Windows para a linguagem específica da placa de vídeo instalada. Sem o driver correto, o Windows usa um driver genérico ultra-básico, que suporta apenas 640×480 pixels com 16 cores — uma resolução que parece 'pixelada' nas telas modernas.",
+    procedure: "Reinstalar os drivers da placa de vídeo.",
+    feedback: "O driver correto para a placa de vídeo não estava instalado. O SO usava um driver genérico limitado a 640×480 com 16 cores. Após instalar o driver correto (disponível no site do fabricante), a resolução e as cores voltaram ao normal."
+  },
+  {
+    num: 16, type: "HARDWARE",
+    visual: "bsod",
+    visual_caption: "O que o usuário vê: travamentos e reinicializações constantes, sem causa aparente",
+    symptoms: [
+      "O computador trava ou reinicia sozinho em qualquer momento, durante qualquer programa.",
+      "Às vezes trava mesmo antes do boot."
+    ],
+    additional: "",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Placa-Mãe",
+    what_is: "A placa-mãe é o circuito principal que conecta e coordena todos os componentes do computador: processador, memória RAM, HD, GPU e todos os outros. Uma falha na placa-mãe pode afetar qualquer parte do sistema — como um problema nas fundações de um edifício que afeta todo o resto.",
+    procedure: "Substituir a placa-mãe por outra compatível.",
+    feedback: "Uma placa-mãe defeituosa é causa frequente de travamentos e reinicializações inesperadas. É um dos diagnósticos mais difíceis pois seus sintomas são semelhantes a falhas de RAM, processador e outros componentes — geralmente é confirmado após descartar as demais causas."
+  },
+  {
+    num: 17, type: "SOFTWARE",
+    visual: "no-drive",
+    visual_caption: "O que o usuário vê: drive A: não aparece no Windows Explorer",
+    symptoms: [
+      "O computador tem um drive de disquete fisicamente instalado, mas o SO não o reconhece.",
+      "O drive A: não aparece dentro do Windows."
+    ],
+    additional: "",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Configuração do SETUP (BIOS)",
+    what_is: "O Setup (BIOS) é onde ficam as configurações fundamentais do hardware — é o primeiro programa que roda quando o computador liga. Se um dispositivo físico não estiver registrado/habilitado na BIOS, o sistema operacional simplesmente não sabe que ele existe.",
+    procedure: "Verificar e corrigir as configurações do drive de disquete no Setup (BIOS).",
+    feedback: "O drive de disquete estava fisicamente instalado, mas não estava configurado (habilitado) no Setup — por isso o SO não o reconhecia. Após configurar corretamente na BIOS, o drive passou a ser reconhecido normalmente."
+  },
+  {
+    num: 18, type: "HARDWARE",
+    visual: "beep-ram",
+    visual_caption: "O que o usuário ouve: bips longos e espaçados — computador não inicializa",
+    symptoms: [
+      "Às vezes o computador não liga e emite bips longos e espaçados.",
+      "Quando liga, às vezes trava na execução de qualquer programa e até antes do boot."
+    ],
+    additional: "O problema começou a acontecer depois que o computador foi transportado no porta-malas de um carro.",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Limpeza / Reconexão (Pincel)",
+    what_is: "Os bips são sinais sonoros emitidos pela BIOS durante o autoteste (POST) para indicar erros — como um 'código Morse' de hardware. Bips longos repetidos indicam falha na memória RAM. O transporte pode ter causado mau contato dos pentes de memória com os slots da placa-mãe.",
+    procedure: "Fazer uma limpeza em todos os componentes internos para eliminar mau-contatos.",
+    feedback: "O transporte do computador causou mau contato dos pentes de memória RAM com os conectores da placa-mãe. Após limpar (com pincel) e reencaixar os pentes com firmeza, o problema foi resolvido. Os bips longos indicavam exatamente falha na memória RAM."
+  },
+  {
+    num: 19, type: "HARDWARE",
+    visual: "beep-gpu",
+    visual_caption: "O que o usuário ouve: 1 bip longo + 3 bips curtos — código de falha de vídeo",
+    symptoms: [
+      "Às vezes o computador não liga e emite 1 bip longo seguido de 3 bips curtos.",
+      "Às vezes funciona normalmente."
+    ],
+    additional: "",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Limpeza / Reconexão (Pincel)",
+    what_is: "Cada fabricante de BIOS tem seu próprio 'dicionário' de bips. O padrão 1 bip longo + 3 curtos indica falha no sistema de vídeo — a BIOS não conseguiu inicializar a placa de vídeo. Isso pode ser causado por mau contato da GPU no slot da placa-mãe.",
+    procedure: "Fazer uma limpeza em todos os componentes internos para eliminar mau-contatos.",
+    feedback: "Um mau contato na conexão da placa de vídeo com o slot da placa-mãe estava causando o problema. O padrão de bips (1 longo + 3 curtos) indica falha de vídeo na BIOS. Após limpar e reencaixar a placa de vídeo com firmeza, o problema foi resolvido."
+  },
+  {
+    num: 20, type: "SOFTWARE",
+    visual: "app-crash",
+    visual_caption: "O que o usuário vê: programa trava e exibe mensagem de erro toda vez que é usado",
+    symptoms: [
+      "O computador trava sempre durante a execução de um determinado programa aplicativo."
+    ],
+    additional: "",
+    monitor: "Nenhum problema aparente. Nenhuma mensagem de erro é exibida.",
+    cabinet: "Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.",
+    solution: "Reinstalação do Programa Aplicativo",
+    what_is: "Um programa aplicativo (como Word, Photoshop, um jogo) consiste em dezenas ou centenas de arquivos interligados. Se algum desses arquivos for corrompido ou apagado — por desligamento inesperado, vírus ou erro na instalação — o programa trava ao tentar acessar esse arquivo danificado.",
+    procedure: "Reinstalar o Programa Aplicativo.",
+    feedback: "O problema estava no programa aplicativo. Ao reinstalar o programa, os arquivos foram restaurados e o problema foi solucionado. Como o travamento ocorre apenas com esse programa (e não com o sistema), o diagnóstico é direto: reinstalação do aplicativo."
+  }
+];
+
+/* ─────────────────────────────────────────────────
+   VISUAL BUILDERS
+───────────────────────────────────────────────── */
+function buildVisual(d) {
+  switch (d.visual) {
+
+    case 'no-power':
+      return `<div class="vis-screen vis-no-power">
+        <div class="np-icon">⚡</div>
+        <p class="np-label">SEM ENERGIA</p>
+      </div>`;
+
+    case 'monitor-black':
+      return `<div class="vis-screen vis-monitor-black">
+        <p class="mb-nosignal">SEM SINAL<br>─────────────<br>No Signal</p>
+      </div>`;
+
+    case 'artifacts': {
+      const cols = ['#ff0055','#00ff88','#ff9900','#0088ff','#ff00cc','#00ffcc','#ffee00','#cc00ff'];
+      const bars = Array.from({length: 18}, (_, i) => {
+        const c1 = cols[i % cols.length];
+        const c2 = cols[(i + 3) % cols.length];
+        const c3 = cols[(i + 6) % cols.length];
+        const dur = (0.12 + i * 0.018).toFixed(3) + 's';
+        return `<div class="art-bar" style="--c1:${c1};--c2:${c2};--c3:${c3};--dur:${dur}"></div>`;
+      }).join('');
+      return `<div class="vis-screen vis-artifacts">
+        <div class="art-bars">${bars}</div>
+        <div class="art-overlay"></div>
+        <div class="art-glitch-h"></div>
+      </div>`;
+    }
+
+    case 'boot-error':
+      return `<div class="vis-screen vis-boot">
+        <p class="boot-line boot-ok">BIOS v2.0.1 — Verificando hardware...</p>
+        <p class="boot-line boot-ok">RAM: 256MB ... OK</p>
+        <p class="boot-line boot-ok">IDE Primary: OK</p>
+        <p class="boot-line">&nbsp;</p>
+        <p class="boot-line boot-err">Disco sem Sistema ou defeituoso</p>
+        <p class="boot-line">Replace and strike any key when ready</p>
+        <p class="boot-cursor">_</p>
+      </div>`;
+
+    case 'file-error':
+      return `<div class="vis-screen vis-dialog">
+        <div class="win-dialog">
+          <div class="win-title-bar"><span>Erro</span><span>✕</span></div>
+          <div class="win-body">
+            <div class="win-icon-row">
+              <span class="win-icon">⛔</span>
+              <span class="win-msg">O arquivo que você está tentando<br>acessar pode estar corrompido.<br><br>C:\\Documentos\\relatorio.doc<br>Acesso negado.</span>
+            </div>
+            <div class="win-btns"><button class="win-btn">OK</button></div>
+          </div>
+        </div>
+      </div>`;
+
+    case 'floppy-error':
+      return `<div class="vis-screen vis-dialog">
+        <div class="win-dialog">
+          <div class="win-title-bar"><span>Erro de disco</span><span>✕</span></div>
+          <div class="win-body">
+            <div class="win-icon-row">
+              <span class="win-icon">⛔</span>
+              <span class="win-msg">Erro de acesso ao disquete.<br><br>Drive A: está inacessível.<br>O dispositivo não está pronto.</span>
+            </div>
+            <div class="win-btns">
+              <button class="win-btn">Repetir</button>
+              <button class="win-btn">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    case 'cd-error':
+      return `<div class="vis-screen vis-dialog">
+        <div class="win-dialog">
+          <div class="win-title-bar"><span>Erro de leitura</span><span>✕</span></div>
+          <div class="win-body">
+            <div class="win-icon-row">
+              <span class="win-icon">⛔</span>
+              <span class="win-msg">Erro de acesso ao CD-ROM.<br><br>Drive D: está inacessível.<br>Falha na leitura do disco.</span>
+            </div>
+            <div class="win-btns">
+              <button class="win-btn">Repetir</button>
+              <button class="win-btn">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    case 'bsod':
+      return `<div class="vis-screen vis-bsod bsod-pulse">
+        <span class="bsod-sad">:(</span>
+        <p class="bsod-line bsod-title">Seu PC encontrou um problema e precisa</p>
+        <p class="bsod-line bsod-title">ser reiniciado.</p>
+        <p class="bsod-line">&nbsp;</p>
+        <p class="bsod-line">Erro: IRQL_NOT_LESS_OR_EQUAL</p>
+        <p class="bsod-line">Coletando informações de erros: 100%</p>
+        <p class="bsod-line">&nbsp;</p>
+        <p class="bsod-line">Para mais informações sobre esse problema,</p>
+        <p class="bsod-line">pesquise o código de parada online.</p>
+      </div>`;
+
+    case 'overheat':
+      return `<div class="vis-screen vis-overheat">
+        <div class="overheat-icon">🌡️</div>
+        <p class="overheat-text">TEMPERATURA CRÍTICA</p>
+        <div class="overheat-bar-wrap"><div class="overheat-bar"></div></div>
+        <p class="overheat-temp">CPU: 98°C</p>
+        <p class="overheat-text" style="margin-top:6px;font-size:clamp(0.36rem,0.65vw,0.5rem)">DESLIGANDO PARA PROTEÇÃO...</p>
+      </div>`;
+
+    case 'post-hdd':
+      return `<div class="vis-screen vis-post">
+        <p class="post-line">American Megatrends BIOS v6.00</p>
+        <p class="post-line post-ok">CPU: Intel Pentium 4 2.8GHz ... OK</p>
+        <p class="post-line post-ok">RAM: 512MB DDR ... OK</p>
+        <p class="post-line">&nbsp;</p>
+        <p class="post-line">Detecting IDE drives...</p>
+        <p class="post-line post-fail">Primary Master : HDD  — FAILURE</p>
+        <p class="post-line post-fail">Primary Slave  : None</p>
+        <p class="post-line">&nbsp;</p>
+        <p class="post-line post-warn">Press F1 to continue, DEL to enter Setup</p>
+      </div>`;
+
+    case 'post-hdd-cable':
+      return `<div class="vis-screen vis-post">
+        <p class="post-line">American Megatrends BIOS v6.00</p>
+        <p class="post-line post-ok">CPU: Intel Pentium 4 2.8GHz ... OK</p>
+        <p class="post-line post-ok">RAM: 512MB DDR ... OK</p>
+        <p class="post-line">&nbsp;</p>
+        <p class="post-line">Detecting IDE drives...</p>
+        <p class="post-line post-fail">Primary Master : HDD  — NOT FOUND</p>
+        <p class="post-line post-warn">⚠ Verifique o cabo de dados do HD</p>
+        <p class="post-line">&nbsp;</p>
+        <p class="post-line post-warn">Press F1 to continue, DEL to enter Setup</p>
+      </div>`;
+
+    case 'crash-loop':
+      return `<div class="vis-screen vis-bsod bsod-pulse">
+        <span class="bsod-sad">:(</span>
+        <p class="bsod-line bsod-title">Windows encontrou um problema crítico</p>
+        <p class="bsod-line bsod-title">e foi encerrado.</p>
+        <p class="bsod-line">&nbsp;</p>
+        <p class="bsod-line">Erro: CRITICAL_PROCESS_DIED</p>
+        <p class="bsod-line">Causa provável: arquivo do sistema</p>
+        <p class="bsod-line">danificado durante queda de energia.</p>
+        <p class="bsod-line">&nbsp;</p>
+        <p class="bsod-line">Reiniciando automaticamente...</p>
+      </div>`;
+
+    case 'virus': {
+      const lines = [
+        {top:'12%', label:'svchost.exe — Carregando...'},
+        {top:'28%', label:'explorer.exe — Processando...'},
+        {top:'44%', label:'system32.dll — Verificando...'},
+        {top:'60%', label:'winlogon.exe — Inicializando...'},
+        {top:'76%', label:'kernel32.dll — Aguarde...'},
+      ];
+      const linesHtml = lines.map((l, i) =>
+        `<div class="virus-line" style="top:${l.top};--dur:${(3.5 + i * 0.8).toFixed(1)}s;animation-delay:${(i*0.6).toFixed(1)}s"></div>
+         <p class="virus-text" style="top:calc(${l.top} - 12px);left:5%;font-size:clamp(0.3rem,0.5vw,0.4rem)">${l.label}</p>`
+      ).join('');
+      return `<div class="vis-screen vis-virus">
+        ${linesHtml}
+        <div class="virus-skull" style="top:50%;left:50%;transform:translate(-50%,-50%)">☠</div>
+      </div>`;
+    }
+
+    case 'lowres':
+      return `<div class="vis-screen vis-lowres">
+        <div class="lowres-desktop">
+          <div class="lowres-icon" style="top:8%;left:5%">
+            <span class="lowres-icon-img">🖥️</span>
+            <span class="lowres-icon-label">Meu Computador</span>
+          </div>
+          <div class="lowres-icon" style="top:8%;left:28%">
+            <span class="lowres-icon-img">🗑️</span>
+            <span class="lowres-icon-label">Lixeira</span>
+          </div>
+          <div class="lowres-badge">Resolução: 640×480 — 16 cores</div>
+        </div>
+        <div class="lowres-taskbar">
+          <button class="lowres-start">Iniciar</button>
+        </div>
+      </div>`;
+
+    case 'no-drive':
+      return `<div class="vis-screen vis-no-drive">
+        <div class="nd-window">
+          <div class="nd-titlebar"><span>Meu Computador</span><span>_ □ ✕</span></div>
+          <div class="nd-body">
+            <div class="nd-drive"><span class="nd-drive-icon">💾</span><span class="nd-drive-label">HD (C:)</span></div>
+            <div class="nd-drive"><span class="nd-drive-icon">💿</span><span class="nd-drive-label">CD (D:)</span></div>
+          </div>
+          <div class="nd-notice">⚠ Drive A: não encontrado.<br>Verifique as configurações da BIOS.</div>
+        </div>
+      </div>`;
+
+    case 'beep-ram': {
+      // 3 long beeps pattern
+      const beeps = [
+        {type:'long', delay:'0s'},
+        {type:'gap'},
+        {type:'long', delay:'0.9s'},
+        {type:'gap'},
+        {type:'long', delay:'1.8s'},
+      ];
+      const total = '3.6s';
+      const bHtml = beeps.map(b => {
+        if (b.type === 'gap') return `<div class="beep-gap"></div>`;
+        return `<div class="beep-pulse beep-long" style="--total:${total};--delay:${b.delay};--on-start:${(parseFloat(b.delay)/3.6*100).toFixed(0)}%;--on-end:${(parseFloat(b.delay)/3.6*100+15).toFixed(0)}%"></div>`;
+      }).join('');
+      return `<div class="vis-screen vis-beeps">
+        ${bHtml}
+        <p class="beep-label" style="position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#4a6fa5;font-size:clamp(0.36rem,0.65vw,0.5rem);letter-spacing:1px">
+          — — — &nbsp; (bips longos = falha na RAM)
+        </p>
+      </div>`;
+    }
+
+    case 'beep-gpu': {
+      // 1 long + 3 short beeps
+      const bHtml = `
+        <div class="beep-pulse beep-long"  style="--total:2.8s;--delay:0s;   --on-start:0%;  --on-end:18%"></div>
+        <div class="beep-gap"></div>
+        <div class="beep-pulse beep-short" style="--total:2.8s;--delay:0.6s; --on-start:21%; --on-end:28%"></div>
+        <div class="beep-pulse beep-short" style="--total:2.8s;--delay:0.95s;--on-start:34%; --on-end:41%"></div>
+        <div class="beep-pulse beep-short" style="--total:2.8s;--delay:1.3s; --on-start:46%; --on-end:53%"></div>
+      `;
+      return `<div class="vis-screen vis-beeps">
+        ${bHtml}
+        <p style="position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#4a6fa5;font-size:clamp(0.36rem,0.65vw,0.5rem);letter-spacing:1px">
+          — · · · &nbsp; (falha de vídeo na BIOS)
+        </p>
+      </div>`;
+    }
+
+    case 'app-crash':
+      return `<div class="vis-screen vis-app-crash">
+        <div class="crash-dialog">
+          <div class="crash-titlebar">
+            <span class="crash-icon">⚠️</span>
+            <span class="crash-title">Programa Aplicativo</span>
+          </div>
+          <div class="crash-body">
+            <div class="crash-msg-row">
+              <span class="crash-warning">⛔</span>
+              <span class="crash-text">O programa parou de funcionar.<br><br>Windows está verificando o problema<br>e pode ter uma solução.<br><br>Fechar o programa</span>
+            </div>
+            <div class="crash-btns">
+              <button class="crash-btn">Depurar</button>
+              <button class="crash-btn">Fechar programa</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    default:
+      return `<div class="vis-screen"><p style="color:#2d3748;font-size:0.6rem">${d.visual}</p></div>`;
+  }
+}
+
+/* ─────────────────────────────────────────────────
+   BUILD SLIDES
+───────────────────────────────────────────────── */
+const container = document.getElementById('defect-slides');
+
+DEFECTS.forEach((d, i) => {
+  const slide = document.createElement('div');
+  slide.className = 'slide';
+  slide.id = `slide-${i + 1}`;
+
+  const sympHtml = d.symptoms.map(s => `<li>${s}</li>`).join('');
+
+  // Right column: symptoms always; then cabinet or additional if present
+  let rightExtra = '';
+  if (d.cabinet && d.cabinet.trim() && d.cabinet !== 'Nenhum problema aparente nos componentes internos. Todos os cabos e conexões estão perfeitas.') {
+    rightExtra += `<div class="info-block">
+      <p class="block-label">// Gabinete</p>
+      <div class="block-text"><p>${d.cabinet}</p></div>
+    </div>`;
+  }
+  if (d.additional && d.additional.trim()) {
+    rightExtra += `<div class="info-block">
+      <p class="block-label">// Informações adicionais</p>
+      <div class="block-text"><p>${d.additional}</p></div>
+    </div>`;
+  }
+
+  slide.innerHTML = `
+    <div class="slide-header">
+      <span class="def-num">DEFEITO ${String(d.num).padStart(2,'0')}</span>
+      <span class="def-badge${d.type === 'SOFTWARE' ? ' sw' : ''}">${d.type}</span>
+      <span class="def-progress">${d.num}/20</span>
+    </div>
+    <div class="slide-body">
+      <div class="vis-col">
+        ${buildVisual(d)}
+        <p class="vis-caption">${d.visual_caption}</p>
+      </div>
+      <div class="info-col">
+        <div class="info-block grow">
+          <p class="block-label">// Sintomas relatados</p>
+          <div class="block-text"><ul>${sympHtml}</ul></div>
+        </div>
+        ${rightExtra}
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span class="footer-hint">← → para navegar &nbsp;|&nbsp; ESC fecha solução</span>
+      <button class="btn-reveal" onclick="showSolution(${i})">REVELAR SOLUÇÃO</button>
+    </div>
+  `;
+
+  container.appendChild(slide);
+});
+
+/* ─────────────────────────────────────────────────
+   NAVIGATION
+───────────────────────────────────────────────── */
+const TOTAL = DEFECTS.length + 1;
+let current = 0;
+
+function goTo(n) {
+  document.getElementById(`slide-${current}`).classList.remove('active');
+  current = Math.max(0, Math.min(TOTAL - 1, n));
+  document.getElementById(`slide-${current}`).classList.add('active');
+  const pct = current === 0 ? 0 : (current / (TOTAL - 1)) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    String(current + 1).padStart(2,'0') + ' / ' + String(TOTAL).padStart(2,'0');
+  document.getElementById('btn-prev').disabled = current === 0;
+  document.getElementById('btn-next').disabled = current === TOTAL - 1;
+}
+
+function nextSlide() { goTo(current + 1); }
+function prevSlide() { goTo(current - 1); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeSolution(); return; }
+  if (document.getElementById('solution-overlay').classList.contains('hidden')) {
+    if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+  }
+});
+
+/* ─────────────────────────────────────────────────
+   SOLUTION OVERLAY
+───────────────────────────────────────────────── */
+function showSolution(index) {
+  const d = DEFECTS[index];
+  document.getElementById('sol-title').textContent = d.solution.toUpperCase();
+  document.getElementById('sol-whatis').textContent = d.what_is;
+  document.getElementById('sol-procedure').textContent = d.procedure;
+  document.getElementById('sol-feedback').textContent = d.feedback;
+  document.getElementById('solution-overlay').classList.remove('hidden');
+}
+
+function closeSolution() {
+  document.getElementById('solution-overlay').classList.add('hidden');
+}
+
+goTo(0);
+</script>
+</body>
+</html>
